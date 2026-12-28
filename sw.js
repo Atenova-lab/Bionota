@@ -1,7 +1,7 @@
 /* BioNota offline shell: only application assets, never patient PDFs or values. */
-const CACHE_NAME = 'bionota-static-v8-c6dd2a1b682d';
+const CACHE_NAME = 'bionota-static-v8-7c0b199c9bbe';
 const OCR_CACHE_NAME = 'bionota-ocr-v1';
-const RELEASE_ASSETS = ["./app.03d17d1fe07c.js","./styles.0bcaf4c8274a.css","./glass.548b35cd79ba.css"];
+const RELEASE_ASSETS = ["./app.c9e810feb652.js","./styles.0bcaf4c8274a.css","./glass.548b35cd79ba.css"];
 const BASE_ASSETS = [
   ...RELEASE_ASSETS, './', './index.html', './styles.css', './glass.css', './fonts/jakarta-regular.ttf', './fonts/jakarta-semibold.ttf', './fonts/jakarta-bold.ttf', './app.js', './manifest.webmanifest', './bionota.webmanifest',
   './icons/bionota-192.png', './icons/bionota-512.png',
