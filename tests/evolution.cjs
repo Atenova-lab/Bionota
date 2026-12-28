@@ -114,9 +114,31 @@ run(`
 el('copyButton').listeners.click();
 assert.match(copied,/Peso: 70 --> 68 kg/);
 assert.match(copied,/Peso habitual: 72 kg\n%PP: 5,6 %\nCP: 34 cm/);
-assert.match(copied,/Dinamometría: 24 kg \(percentil no calculado: faltan edad, sexo o talla válidos\)\nTest silla: 12,8 s/);
+assert.match(copied,/Dinamometría: 24 kg \(percentil no calculado: falta indicar edad, talla\)\nTest silla: 12,8 s/);
 assert.ok(run('state.measurements.every(record=>record.values.chair_test===undefined)'), 'current comments cannot be assigned to previous visits');
 el('fieldsContainer').listeners.input({target:{dataset:{fieldValue:'chair_test'},value:'9 repeticiones en 30 s'}});
 assert.match(run('buildText()'),/Test silla: 9 repeticiones en 30 s/);
 console.log('Comments are editable and copy once beside the historical measurements');
 
+
+// Historical percentile ages are calculated separately at the birthday boundary.
+run("state.measurements=[];state.historyReportValues={};resetReferenceMetadata();setReferenceMetadata(patientMetadata('Paciente (ID: 99999) 15/05/2025 9:00 Sexo: Mujer Fecha de Nacimiento: 15/05/1960'));state.values={height:'160',grip_strength:'18 kg'};state.selected=new Set(['height','grip_strength']);installHistory({records:[{date:'2025-05-14',time:'09:00',values:{height:'160',grip_strength:'18 kg'},derived:[]},{date:'2025-05-15',time:'09:00',values:{height:'160',grip_strength:'18 kg'},derived:[]}],issues:[]})");
+assert.equal(run('state.historyReportAge'),65);
+assert.equal(run('state.measurements[0].age'),64);
+assert.equal(run('state.measurements[1].age'),65);
+assert.match(run('buildText()'),/Dinamometría: 18 kg.*P.* --> 18 kg.*P/);
+run("editMeasurement(state.measurements[0].id)");
+assert.equal(run("state.age"),64);
+el('measurementDate').value='2025-05-16';el('measurementDate').listeners.input();
+assert.equal(run("state.age"),65);
+el('addMeasurement').listeners.click();
+assert.equal(run('state.measurements[0].age'),65);
+run("state.measurements=[];state.historyReportValues={};resetReferenceMetadata();setReferenceMetadata(patientMetadata('Sexo: Mujer Fecha de nacimiento: 15/05/1960'));state.values={height:'160',grip_strength:'18 kg'};installHistory({records:[{date:'2025-05-14',values:{height:'160'},derived:[]},{date:'2025-05-15',values:{height:'160'},derived:[]}],issues:[]})");
+assert.equal(run('state.referenceDate'),'2025-05-15');
+assert.equal(run('state.historyReportAge'),65);
+assert.equal(run('state.measurements[0].age'),64);
+el('birthDateInput').value='1961-05-15';el('birthDateInput').listeners.input({target:el('birthDateInput')});
+assert.equal(run('state.historyReportAge'),64);
+assert.equal(run('state.measurements[0].age'),63);
+assert.equal(saved.size,0,'dates of birth must not be persisted');
+console.log('Evolution: age at each date, date edits, latest-history fallback and memory-only DOB passed');

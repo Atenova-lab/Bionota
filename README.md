@@ -34,7 +34,7 @@ node tests/evolution.cjs
 node tests/history.cjs
 ```
 
-**Versión del código:** BioNota v1.16.
+**Versión del código:** BioNota v1.17.
 ## Nota evolutiva automática
 
 Al cargar un informe Bodygram con la tabla «Análisis de composición corporal de la base de datos», se detectan sus filas y columnas y se leen sus mediciones automáticamente. La nota cambia a **Evolutivo**, incluye los parámetros históricos disponibles y los ordena por fecha y hora. Dos mediciones del mismo día se conservan si tienen horas diferentes.
@@ -55,3 +55,5 @@ La dinamometría utiliza exclusivamente la tabla 3 de Tomkinson et al. (2025), D
 En el evolutivo, la talla es el último valor válido por fecha y hora (si no hay talla histórica, se usa la talla del informe actual). El resto conserva su evolución. SMM Janssen no se ofrece ni se copia; se conserva exclusivamente para verificar la coherencia de las celdas históricas del SMI. Las plantillas personalizadas y selecciones explícitas prevalecen al importar históricos.
 
 Puntos de corte proporcionados por el equipo: AF <3,95°, SPA <-1,65, hidratación >73,5 %, FFMI <17/<15, SMI <7/<5,7, ASMMI <7/<5,5 kg/m² (hombres/mujeres), CP <31 cm.
+
+La edad se obtiene de la fecha de nacimiento y la fecha de la prueba impresas en el informe Bodygram, incluidos los PDF escaneados. Se calcula en años cumplidos en cada medición histórica, no en la fecha de consulta. Si el encabezado carece de fecha de prueba, se usa la última fecha del histórico legible; si aún faltan datos, pueden corregirse las fechas o introducirse la edad manualmente.
