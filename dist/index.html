@@ -47,7 +47,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="secure-card"><span class="secure-icon"><svg><use href="#i-shield"/></svg></span><b>Privacidad por diseño</b><p>Los informes se procesan en este dispositivo. No guardamos documentos ni datos clínicos.</p></div>
-        <div class="sidebar-credit">Herramienta de apoyo documental <span>·</span> v1.13</div>
+        <div class="sidebar-credit">Herramienta de apoyo documental <span>·</span> v1.14</div>
       </div>
     </aside>
     <main class="main">
@@ -89,7 +89,7 @@
             <aside class="workspace-right">
               <section class="panel result-panel"><div class="result-top"><span class="section-number">03</span><span class="preview-label"><span></span> VISTA PREVIA</span></div><h2>Nota para historia clínica</h2><p class="result-description">Personaliza cómo quedará el texto antes de copiarlo.</p>
                 <label class="control-label" for="templateSelect">Modelo de nota</label><div class="select-wrap"><select id="templateSelect"></select><svg><use href="#i-chevron"/></svg></div>
-                <div class="reference-controls"><div class="reference-heading"><b>Puntos de corte</b><span>TABLA APORTADA</span></div><label class="reference-toggle"><input id="includeCutoffs" type="checkbox" checked /><span>Mostrar el punto de corte junto a cada parámetro</span></label><label class="control-label" for="sexSelect">Sexo para las referencias</label><div class="select-wrap reference-select"><select id="sexSelect"><option value="all">Sin indicar · mostrar ambos</option><option value="female">Mujer</option><option value="male">Hombre</option></select><svg><use href="#i-chevron"/></svg></div><p>Los cortes se muestran como referencia; no se interpreta automáticamente el resultado.</p></div>
+                <div class="reference-controls"><div class="reference-heading"><b>Puntos de corte</b><span>TABLA APORTADA</span></div><label class="reference-toggle"><input id="includeCutoffs" type="checkbox" checked /><span>Mostrar el punto de corte junto a cada parámetro</span></label><label class="control-label" for="sexSelect">Sexo para las referencias</label><div class="select-wrap reference-select"><select id="sexSelect"><option value="all">Sin indicar · mostrar ambos</option><option value="female">Mujer</option><option value="male">Hombre</option></select><svg><use href="#i-chevron"/></svg></div><label class="control-label" for="ageInput" style="margin-top:12px">Edad en la medición (años)</label><input id="ageInput" type="number" class="form-input" min="0" max="130" step="1" placeholder="Ej. 65" style="margin-bottom:0"/><p>Para el percentil, registra el máximo en kg (3 intentos por mano). Revisa edad, sexo y talla extraídos; corrige si falta algún dato.</p><p>Los cortes se muestran como referencia clínica. La dinamometría se clasifica por edad, sexo y talla con Tomkinson et al. (2025), tabla 3.</p></div>
                 <div class="control-label format-label">Datos de la nota</div><div class="segmented" role="group" aria-label="Datos de la nota"><button class="seg-button active" data-note-mode="current" aria-pressed="true">Informe actual</button><button class="seg-button" data-note-mode="evolution" aria-pressed="false">Evolutivo</button></div>
                 <p class="evolution-caption" id="evolutionCaption" hidden>De la fecha más antigua a la más reciente. Solo aparecen los valores disponibles.</p>
                 <div class="control-label format-label">Formato de salida</div><div class="segmented" role="group" aria-label="Formato de salida"><button class="seg-button active" data-format="compact">Un dato por línea</button><button class="seg-button" data-format="sections">Agrupado por áreas</button></div>
@@ -97,7 +97,7 @@
                 <div class="calc-warning" id="calcWarning" hidden><svg><use href="#i-info"/></svg><span>Para calcular BCM/h debes introducir una talla válida. El dato bruto de BCM se divide entre la talla en metros y no se copiará hasta completarla.</span></div>
                 <label class="verification"><input type="checkbox" id="verifiedCheck" /><span>He revisado los valores y las unidades antes de incorporarlos a la historia clínica.</span></label>
                 <button class="primary-button" id="copyButton" disabled><svg><use href="#i-copy"/></svg> Copiar texto para HC <svg class="button-arrow"><use href="#i-arrow"/></svg></button>
-                <p class="result-disclaimer" id="resultDisclaimer">No se generan diagnósticos ni interpretaciones automáticas.</p>
+                <p class="result-disclaimer" id="resultDisclaimer">Los cortes y percentiles son referencias orientativas, no diagnósticos.</p>
               </section>
               <div class="tip-panel"><div class="tip-icon">✦</div><div><b>Un modelo para cada consulta</b><p>Guarda tu combinación de parámetros y recupérala en segundos, sin tener que seleccionarlos de nuevo.</p><button id="goTemplates">Gestionar modelos <span>→</span></button></div></div>
             </aside>
@@ -121,7 +121,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.03d17d1fe07c.js"></script>
+  <script type="module" src="./app.c9e810feb652.js"></script>
 </body>
 </html>
 

@@ -114,7 +114,7 @@ run(`
 el('copyButton').listeners.click();
 assert.match(copied,/Peso: 70 --> 68 kg/);
 assert.match(copied,/Peso habitual: 72 kg\n%PP: 5,6 %\nCP: 34 cm/);
-assert.match(copied,/Dinamometría: 24 kg\nTest silla: 12,8 s/);
+assert.match(copied,/Dinamometría: 24 kg \(percentil no calculado: faltan edad, sexo o talla válidos\)\nTest silla: 12,8 s/);
 assert.ok(run('state.measurements.every(record=>record.values.chair_test===undefined)'), 'current comments cannot be assigned to previous visits');
 el('fieldsContainer').listeners.input({target:{dataset:{fieldValue:'chair_test'},value:'9 repeticiones en 30 s'}});
 assert.match(run('buildText()'),/Test silla: 9 repeticiones en 30 s/);

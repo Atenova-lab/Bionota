@@ -34,7 +34,7 @@ node tests/evolution.cjs
 node tests/history.cjs
 ```
 
-**Versión del código:** BioNota v1.4.
+**Versión del código:** BioNota v1.14.
 ## Nota evolutiva automática
 
 Al cargar un informe Bodygram con la tabla «Análisis de composición corporal de la base de datos», se detectan sus filas y columnas y se leen sus mediciones automáticamente. La nota cambia a **Evolutivo**, incluye los parámetros históricos disponibles y los ordena por fecha y hora. Dos mediciones del mismo día se conservan si tienen horas diferentes.
@@ -47,3 +47,11 @@ Se pueden editar y eliminar mediciones. La entrada manual queda como opción sec
 
 Ejecuta `node scripts/prepare-release.cjs` tras editar el código y antes de publicar. Genera nombres por contenido para JavaScript y CSS y los referencia desde el HTML y la caché offline. Así una instalación controlada por un service worker antiguo recibe los archivos de la nueva versión en su primera carga online, sin mezclar HTML nuevo con JavaScript anterior.
 
+
+## Dinamometría y referencias
+
+La dinamometría utiliza exclusivamente la tabla 3 de Tomkinson et al. (2025), DOI 10.1016/j.jshs.2024.101014: fuerza máxima en kg dividida por talla en metros al cuadrado, por sexo y quinquenio de edad (20–100+ años). Se muestra el percentil publicado o una estimación por interpolación lineal con su intervalo; no se extrapola fuera de P5–P95. La clasificación por quintiles es textual, no diagnóstica. Ante datos insuficientes o ambiguos se conserva el valor y se indica que no se ha calculado el percentil. El protocolo de referencia es hidráulico, sentado, codo flexionado, tres intentos por mano y máximo global.
+
+En el evolutivo, la talla es el último valor válido por fecha y hora (si no hay talla histórica, se usa la talla del informe actual). El resto conserva su evolución. SMM Janssen no se ofrece ni se copia; se conserva exclusivamente para verificar la coherencia de las celdas históricas del SMI. Las plantillas personalizadas y selecciones explícitas prevalecen al importar históricos.
+
+Puntos de corte proporcionados por el equipo: AF <3,95°, SPA <-1,65, hidratación >73,5 %, FFMI <17/<15, SMI <7/<5,7, ASMMI <7/<5,5 kg/m² (hombres/mujeres), CP <31 cm.

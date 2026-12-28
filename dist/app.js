@@ -11,10 +11,10 @@ const CATEGORIES = [
 // Accepted aliases include labels used in Spanish, Italian and English reports.
 // They are candidates, never unquestioned clinical truth: all results require review.
 const FIELDS = [
+  { id:'height', cat:'anthro', name:'Talla', unit:'cm', aliases:['talla','altura','height','stature','altezza'], min:90, max:240 },
   { id:'weight', cat:'anthro', name:'Peso', unit:'kg', aliases:['peso','weight','peso corporeo'], min:10, max:450 },
   { id:'usual_weight', cat:'anthro', name:'Peso habitual', unit:'kg', aliases:[], min:10, max:450 },
   { id:'weight_loss_pct', cat:'anthro', name:'Pérdida de peso', short:'%PP', unit:'%', aliases:[], min:-100, max:100 },
-  { id:'height', cat:'anthro', name:'Talla', unit:'cm', aliases:['talla','altura','height','stature','altezza'], min:90, max:240 },
   { id:'bmi', cat:'anthro', name:'Índice de masa corporal', short:'IMC', unit:'kg/m²', aliases:['imc','bmi','body mass index','indice de masa corporea','indice di massa corporea'], min:9, max:90 },
   { id:'waist', cat:'anthro', name:'Perímetro de cintura', unit:'cm', aliases:['perimetro de cintura','circunferencia de cintura','waist circumference','circonferenza vita'], min:30, max:240 },
   { id:'calf', cat:'anthro', name:'Circunferencia de pantorrilla', short:'CP', unit:'cm', aliases:['circunferencia de pantorrilla','perimetro de pantorrilla','calf circumference','circonferenza polpaccio'], min:15, max:85 },
@@ -34,7 +34,7 @@ const FIELDS = [
   { id:'smm', cat:'muscle', name:'Masa muscular esquelética', short:'SMM', unit:'kg', aliases:['skeletal muscle mass','massa muscolare scheletrica','masa muscular esqueletica','smm'], min:0, max:100 },
   { id:'asmm', cat:'muscle', name:'Masa muscular esquelética apendicular', short:'ASMM', unit:'kg', aliases:['masa muscular esqueletica apendicular','appendicular skeletal muscle mass','asmm'], min:0, max:80 },
   { id:'smi', cat:'muscle', name:'Índice muscular esquelético', short:'SMI', unit:'kg/m²', aliases:['skeletal muscle index','skeletal muscle mass index','indice muscular esqueletico','smi'], min:0, max:30 },
-  { id:'asmi', cat:'muscle', name:'Índice muscular apendicular', short:'ASMI', unit:'kg/m²', aliases:['asmi','asmm index','appendicular skeletal muscle mass index','indice muscolare appendicolare'], min:0, max:25 },
+  { id:'asmi', cat:'muscle', name:'Índice muscular apendicular', short:'ASMMI', unit:'kg/m²', aliases:['asmmi','asmi','asmm index','appendicular skeletal muscle mass index','indice muscolare appendicolare'], min:0, max:25 },
   { id:'grip_strength', cat:'muscle', name:'Dinamometría', unit:'', aliases:[], textValue:true },
   { id:'chair_test', cat:'muscle', name:'Test silla', unit:'', aliases:[], textValue:true },
   { id:'tbw', cat:'water', name:'Agua corporal total', short:'TBW', unit:'L', aliases:['agua corporal total','total body water','acqua corporea totale','tbw'], min:3, max:140 },
@@ -51,10 +51,12 @@ const FIELDS = [
   { id:'bmr_harris', cat:'other', name:'Metabolismo basal Harris-Benedict', short:'BMR Harris-Benedict', unit:'kcal/día', aliases:['bmr harris benedict','metabolismo basal harris benedict'], min:300, max:6000 },
   { id:'tdee', cat:'other', name:'Gasto energético diario total', short:'TDEE', unit:'kcal/día', aliases:['gasto energetico diario total','total daily energy expenditure','tdee'], min:300, max:10000 },
   { id:'nutrigram', cat:'other', name:'Nutrigram', unit:'mg 24 h/htm', aliases:['nutrigram','nutrigramma'], min:100, max:5000 },
-  { id:'smm_janssen', cat:'muscle', name:'Masa muscular esquelética · Janssen', short:'SMM Janssen', unit:'kg', aliases:['smm janssen'], min:0, max:100 },
+  { id:'smm_janssen', cat:'muscle', name:'Masa muscular esquelética · Janssen', short:'SMM Janssen', internal:true, unit:'kg', aliases:['smm janssen'], min:0, max:100 },
   { id:'na_k', cat:'other', name:'Relación sodio/potasio', short:'Na/K', unit:'', aliases:['na/k','sodium potassium ratio'], min:0, max:20 },
 ];
 
+const selectableFields = FIELDS.filter(f=>!f.internal);
+const isSelectable = id=>selectableFields.some(f=>f.id===id);
 const BUILTINS = [
   { id:'general', name:'Valoración general', description:'Resumen equilibrado de la evaluación bioimpedanciométrica.', fields:['weight','usual_weight','weight_loss_pct','height','bmi','calf','resistance','reactance','phase','fm','fm_pct','ffm','ffmi','bcm','grip_strength','chair_test','tbw','ecw','icw','hydration'], format:'compact' },
   { id:'nutrition', name:'Nutrición clínica', description:'Composición corporal, reserva celular e hidratación para consulta nutricional.', fields:['weight','bmi','phase','fm','fm_pct','ffm','ffmi','fmi','bcm','bcmi','tbw','ecw','icw','ecw_tbw','hydration'], format:'sections' },
@@ -64,8 +66,9 @@ const BUILTINS = [
 ];
 const STORE_KEY = 'bionota_templates_v1';
 const OVERRIDES_KEY = 'bionota_builtin_overrides_v1';
-const state = { historyStatus:'idle', historyIssues:[], historyReportValues:{}, historyReportDerived:new Set(), values:{}, derivedFields:new Set(), selected:new Set(BUILTINS[0].fields), templateId:'general', format:'compact', noteMode:'current', measurements:[], editingMeasurementId:null, measurementSequence:0, includeCutoffs:true, sex:'all', custom:readTemplates(), overrides:readOverrides(), rawText:'', source:'', file:null, fileUrl:null, pdfBytes:null, demo:false, verified:false, busy:false, editingTemplateId:null, templateDraftFields:new Set(), templateSearch:'' };
+const state = { historyStatus:'idle', historyIssues:[], historyReportValues:{}, historyReportDerived:new Set(), historyReportAge:null, historyReportSex:'all', values:{}, derivedFields:new Set(), selected:new Set(BUILTINS[0].fields), templateId:'general', format:'compact', noteMode:'current', measurements:[], editingMeasurementId:null, measurementSequence:0, includeCutoffs:true, sex:'all', age:null, selectionExplicit:false, custom:readTemplates(), overrides:readOverrides(), rawText:'', source:'', file:null, fileUrl:null, pdfBytes:null, demo:false, verified:false, busy:false, editingTemplateId:null, templateDraftFields:new Set(), templateSearch:'' };
 
+if(state.overrides.general)state.selected=new Set(state.overrides.general.fields);
 const $ = id => document.getElementById(id);
 const fieldById = id => FIELDS.find(f => f.id === id);
 const displayUnit = f => f.unit==='Ω'?'ohmios':f.unit;
@@ -73,7 +76,7 @@ const allTemplates = () => [...BUILTINS.map(t=>state.overrides[t.id]?{...t,...st
 const escapeHtml = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function readTemplates() {
-  try { const data=JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); return Array.isArray(data)?data.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.fields)).slice(0,50).map(t=>({...t,fields:t.fields.filter(id=>FIELDS.some(f=>f.id===id))})):[]; }
+  try { const data=JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); return Array.isArray(data)?data.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.fields)).slice(0,50).map(t=>({...t,fields:t.fields.filter(isSelectable)})):[]; }
   catch { return []; }
 }
 function readOverrides(){
@@ -82,8 +85,8 @@ function readOverrides(){
     if(!input||typeof input!=='object'||Array.isArray(input))return {};
     const overrides={};
     for(const t of BUILTINS){const saved=input[t.id];if(!saved||!Array.isArray(saved.fields))continue;
-      const fields=saved.fields.filter(id=>FIELDS.some(f=>f.id===id));
-      if(fields.length)overrides[t.id]={name:typeof saved.name==='string'?saved.name.slice(0,60):t.name,description:typeof saved.description==='string'?saved.description.slice(0,120):t.description,fields,format:t.format};
+      const fields=saved.fields.filter(isSelectable);
+      overrides[t.id]={name:typeof saved.name==='string'?saved.name.slice(0,60):t.name,description:typeof saved.description==='string'?saved.description.slice(0,120):t.description,fields,format:t.format};
     }
     return overrides;
   }catch{return {};}
@@ -105,7 +108,7 @@ function setValues(values,source,{replace=true,derived=[]}={}) {if(replace)state
 function renderFields(){
   const search=$('fieldSearch').value.toLocaleLowerCase('es').trim();
   let html='';
-  for(const category of CATEGORIES){const fields=FIELDS.filter(f=>f.cat===category.id&&(f.name.toLocaleLowerCase('es').includes(search)||(f.short||'').toLowerCase().includes(search)));
+  for(const category of CATEGORIES){const fields=selectableFields.filter(f=>f.cat===category.id&&(f.name.toLocaleLowerCase('es').includes(search)||(f.short||'').toLowerCase().includes(search)));
     if(!fields.length)continue;
     html+=`<div class="field-group"><div class="field-group-header"><h3>${category.name}</h3><span>${fields.filter(f=>state.values[f.id]!=null&&state.values[f.id]!=='').length} con valor</span></div>`;
     for(const f of fields){const v=state.values[f.id]??'';html+=`<div class="field-row ${v===''?'not-found':''}"><input class="field-check" type="checkbox" data-field-check="${f.id}" ${state.selected.has(f.id)?'checked':''} aria-label="Seleccionar ${escapeHtml(f.name)} ${escapeHtml(displayUnit(f))}"/><label class="field-name" for="value-${f.id}">${escapeHtml(f.name)}${f.short?`<small>${escapeHtml(f.short)}${f.id==='bcm'?' · en HC: BCM/h':''}</small>`:''}</label><input class="field-value" id="value-${f.id}" data-field-value="${f.id}" value="${escapeHtml(v)}" placeholder="—" inputmode="${f.textValue?'text':'decimal'}" aria-label="Valor de ${escapeHtml(f.name)}${f.unit?' en '+escapeHtml(displayUnit(f)):''}"/><span class="field-unit">${escapeHtml(displayUnit(f))}</span></div>`;}
@@ -116,7 +119,7 @@ function renderFields(){
   $('selectionCount').textContent=`${state.selected.size} seleccionados`;
 }
 function renderTemplateSelect(){const el=$('templateSelect');el.innerHTML=allTemplates().map(t=>`<option value="${escapeHtml(t.id)}" ${state.templateId===t.id?'selected':''}>${escapeHtml(t.name)}${BUILTINS.some(b=>b.id===t.id)?'':' · personalizado'}</option>`).join('');$('templateCount').textContent=allTemplates().length;}
-function applyTemplate(id){const t=allTemplates().find(x=>x.id===id);if(!t)return;state.templateId=id;state.selected=new Set(t.fields);state.format=t.format||'compact';resetVerification();renderTemplateSelect();renderFormats();renderFields();renderPreview();}
+function applyTemplate(id){const t=allTemplates().find(x=>x.id===id);if(!t)return;state.templateId=id;state.selected=new Set(t.fields.filter(isSelectable));state.selectionExplicit=true;state.format=t.format||'compact';resetVerification();renderTemplateSelect();renderFormats();renderFields();renderPreview();}
 function renderFormats(){document.querySelectorAll('[data-format]').forEach(b=>b.classList.toggle('active',b.dataset.format===state.format));}
 function numberFromInput(value){const n=Number(String(value??'').trim().replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:null;}
 function heightMeters(value){const h=numberFromInput(value);if(h===null)return null;if(h>=0.9&&h<=2.4)return h;if(h>=90&&h<=240)return h/100;return null;}
@@ -128,16 +131,125 @@ function referenceFor(id,sex){
     case 'waist': return sex==='male'?'hombre ≥102 cm':sex==='female'?'mujer ≥88 cm':'hombre ≥102 cm / mujer ≥88 cm';
     case 'calf': return '<31 cm';
     case 'phase': return 'PhA <3,95°';
-    case 'spa': return 'SPA −1,65 (referencia de la tabla)';
+    case 'spa': return '<-1,65';
     case 'bcm': return sexCutoffs('14 kg/m','10 kg/m',sex);
     case 'ffmi': return sexCutoffs('17 kg/m²','15 kg/m²',sex);
     case 'smi': return sexCutoffs('7 kg/m²','5,7 kg/m²',sex);
+    case 'asmi': return sexCutoffs('7 kg/m²','5,5 kg/m²',sex);
     case 'hydration': return '>73,5 %';
     default: return null;
   }
 }
+// Tomkinson et al., J Sport Health Sci 2025;14:101014, Table 3.
+// doi:10.1016/j.jshs.2024.101014. HGS (kg) / height (m)^2.
+// Age bands 20–24, 25–29, ... 95–99, 100+; columns P5,P10,P20,...,P95.
+// Reference: hydraulic dynamometer, seated, elbow flexed, 3 attempts per hand, maximum.
+const GRIP_PERCENTILES=[5,10,20,30,40,50,60,70,80,90,95];
+const GRIP_NORMS={
+  male:[
+    [11.0,12.0,13.2,14.1,14.8,15.6,16.3,17.1,18.0,19.3,20.4],
+    [11.5,12.5,13.7,14.6,15.3,16.1,16.8,17.6,18.5,19.8,20.9],
+    [11.6,12.6,13.8,14.7,15.5,16.3,17.0,17.8,18.7,20.0,21.1],
+    [11.5,12.5,13.8,14.7,15.5,16.2,17.0,17.8,18.8,20.1,21.1],
+    [11.2,12.3,13.6,14.5,15.3,16.1,16.9,17.7,18.6,20.0,21.0],
+    [10.8,11.9,13.2,14.2,15.0,15.8,16.6,17.4,18.4,19.7,20.8],
+    [10.4,11.5,12.8,13.8,14.6,15.4,16.2,17.1,18.0,19.4,20.5],
+    [9.9,11.0,12.4,13.3,14.2,15.0,15.8,16.6,17.6,19.0,20.1],
+    [9.3,10.5,11.8,12.8,13.6,14.4,15.2,16.0,17.0,18.4,19.6],
+    [8.7,9.9,11.2,12.2,13.0,13.8,14.6,15.4,16.4,17.8,19.0],
+    [8.1,9.3,10.6,11.6,12.4,13.1,13.8,14.7,15.6,17.1,18.3],
+    [7.5,8.6,9.9,10.8,11.6,12.3,13.1,13.8,14.8,16.2,17.5],
+    [6.9,8.0,9.2,10.1,10.8,11.5,12.2,13.0,13.9,15.3,16.6],
+    [6.2,7.3,8.5,9.3,10.0,10.6,11.2,12.0,12.9,14.3,15.6],
+    [5.5,6.5,7.7,8.4,9.1,9.6,10.2,10.9,11.8,13.2,14.6],
+    [4.8,5.7,6.8,7.5,8.1,8.6,9.2,9.8,10.7,12.1,13.4],
+    [4.0,4.9,5.9,6.5,7.1,7.5,8.0,8.6,9.4,10.8,12.2],
+  ],
+  female:[
+    [7.4,8.1,9.0,9.7,10.3,10.8,11.4,12.0,12.7,13.8,14.7],
+    [7.6,8.3,9.3,10.0,10.6,11.1,11.7,12.4,13.1,14.2,15.0],
+    [7.6,8.4,9.3,10.1,10.7,11.3,11.9,12.5,13.3,14.4,15.2],
+    [7.5,8.3,9.3,10.0,10.7,11.3,11.9,12.6,13.4,14.4,15.3],
+    [7.3,8.2,9.2,10.0,10.6,11.2,11.9,12.5,13.3,14.4,15.3],
+    [7.2,8.0,9.1,9.8,10.5,11.1,11.7,12.4,13.2,14.3,15.2],
+    [7.0,7.8,8.9,9.6,10.3,10.9,11.5,12.2,13.0,14.1,15.0],
+    [6.7,7.6,8.6,9.4,10.1,10.7,11.3,12.0,12.7,13.8,14.7],
+    [6.4,7.3,8.3,9.1,9.7,10.4,11.0,11.6,12.4,13.5,14.4],
+    [6.1,6.9,8.0,8.7,9.4,10.0,10.6,11.2,12.0,13.0,14.0],
+    [5.7,6.5,7.6,8.3,8.9,9.5,10.1,10.7,11.5,12.5,13.4],
+    [5.2,6.1,7.1,7.8,8.4,9.0,9.5,10.1,10.9,11.9,12.8],
+    [4.6,5.5,6.6,7.3,7.9,8.4,8.9,9.5,10.2,11.2,12.1],
+    [3.9,4.9,5.9,6.6,7.2,7.7,8.2,8.8,9.4,10.5,11.4],
+    [3.1,4.1,5.2,5.9,6.5,6.9,7.4,7.9,8.6,9.6,10.5],
+    [2.2,3.3,4.4,5.1,5.6,6.1,6.5,7.0,7.7,8.7,9.6],
+    [1.1,2.3,3.5,4.2,4.7,5.1,5.5,6.0,6.6,7.6,8.6],
+  ],
+};
+function validAge(value){
+  if(value===null||value===undefined||String(value).trim()==='')return null;
+  const n=Number(value);return Number.isInteger(n)&&n>=0&&n<=130?n:null;
+}
+function patientMetadata(text){
+  const summary=norm(text);
+  const ages=[...new Set([...summary.matchAll(/\b(?:edad|age|eta)\s*:?\s*(\d{1,3})(?![\d.,])/g)].map(m=>validAge(m[1])).filter(v=>v!==null))];
+  const sexes=[...new Set([...summary.matchAll(/\b(?:sexo|sex|sesso)\s*:?\s*(mujer|femenino|female|femmina|hombre|masculino|male|maschio)\b/g)].map(m=>/^(mujer|femenino|female|femmina)$/.test(m[1])?'female':'male'))];
+  return {age:ages.length===1?ages[0]:null,sex:sexes.length===1?sexes[0]:null};
+}
+function setReferenceMetadata({age=null,sex=null}={}){
+  if(age!==null){state.age=age;$('ageInput').value=String(age);}
+  if(sex){state.sex=sex;$('sexSelect').value=sex;}
+}
+function gripKg(raw){
+  const clean=norm(raw);
+  const single=clean.match(/^(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?$/);
+  let observations=[];
+  if(single)observations=[single[1]];
+  else{
+    // Only clearly labelled hand readings; do not pick arbitrary numbers from prose.
+    const hand=/(?:mano\s+)?(derecha|izquierda|der|izq|d|i)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?/g;
+    const matches=[...clean.matchAll(hand)];
+    if(matches.length&&clean.replace(hand,'').replace(/[\s/;,]+/g,'')==='')observations=matches.map(m=>m[2]);
+  }
+  const numbers=observations.map(numberFromInput);
+  return numbers.length&&numbers.every(n=>n!==null&&n>=0&&n<=150)?Math.max(...numbers):null;
+}
+function gripAssessment(raw,height,age,sex){
+  const kg=gripKg(raw),h=heightMeters(height),years=validAge(age),norms=GRIP_NORMS[sex];
+  if(kg===null)return {error:'valor en kg no interpretable'};
+  if(years===null||!norms||h===null)return {error:'faltan edad, sexo o talla válidos'};
+  if(years<20)return {error:'referencia disponible desde 20 años'};
+  const adjusted=kg/(h*h),row=norms[Math.min(16,Math.floor((years-20)/5))];
+  let p=adjusted<row[0]?'<P5':'>P95';
+  const i=row.findIndex(v=>adjusted<=v+1e-9);
+  if(i>=0&&Math.abs(adjusted-row[i])<1e-9)p='P'+GRIP_PERCENTILES[i];
+  else if(i>0){
+    const estimate=GRIP_PERCENTILES[i-1]+(adjusted-row[i-1])/(row[i]-row[i-1])*(GRIP_PERCENTILES[i]-GRIP_PERCENTILES[i-1]);
+    p='P'+estimate.toFixed(1).replace('.',',')+' aprox. (P'+GRIP_PERCENTILES[i-1]+'–P'+GRIP_PERCENTILES[i]+')';
+  }
+  const strength=adjusted<row[2]-1e-9?'baja':adjusted<row[4]-1e-9?'ligeramente baja':adjusted<row[6]-1e-9?'moderada':adjusted<row[8]-1e-9?'ligeramente alta':'alta';
+  return {kg,adjusted,p,strength};
+}
+function gripText(raw,height,age,sex){
+  const assessment=gripAssessment(raw,height,age,sex);
+  const value=formatFieldValue(fieldById('grip_strength'),raw);
+  const display=/^\d{1,3}(?:[.,]\d{1,3})?$/.test(value)?value+' kg':value;
+  if(assessment.error)return display+' (percentil no calculado: '+assessment.error+')';
+  return display+' (ajustada: '+assessment.adjusted.toFixed(2).replace('.',',')+' kg/m²; '+assessment.p+'; fuerza '+assessment.strength+'; Tomkinson 2025)';
+}
+function latestHeight(){
+  const records=sortedMeasurements();
+  for(let i=records.length-1;i>=0;i--)if(heightMeters(records[i].values.height)!==null)return records[i].values.height;
+  const current=Object.keys(state.historyReportValues).length?state.historyReportValues:state.values;
+  return heightMeters(current.height)!==null?current.height:null;
+}
+function heightText(value){
+  const metres=heightMeters(value);
+  return metres===null?null:String(Math.round(metres*1000)/10).replace('.',',');
+}
+
 function humanField(f,v,values=state.values,derived=state.derivedFields){
-  const converted=f.id==='bcm'?bcmByHeight(values):formatFieldValue(f,v);
+  if(f.id==='grip_strength')return 'Dinamometría: '+gripText(v,values.height,state.age,state.sex);
+  const converted=f.id==='bcm'?bcmByHeight(values):f.id==='height'?heightText(v):formatFieldValue(f,v);
   if(converted===null)return null;
   const label=f.id==='bcm'?'BCM/h':(f.short||f.name)+(derived.has(f.id)?' (calculado)':'');
   const unit=f.id==='bcm'?'kg/m':f.unit==='Ω'?'ohmios':f.unit;
@@ -157,6 +269,16 @@ function measurementValue(f,record){
   return f.id==='bcm'?bcmByHeight(record.values):formatFieldValue(f,record.values[f.id]);
 }
 function evolutionField(f){
+  if(f.id==='height'){
+    const height=heightText(latestHeight());
+    return height===null?null:'Talla: '+height+' cm';
+  }
+  if(f.id==='grip_strength'){
+    const records=sortedMeasurements().filter(r=>hasValue(r.values,f.id));
+    if(records.length)return 'Dinamometría: '+records.map(r=>gripText(r.values[f.id],r.values.height,r.age,r.sex)).join(' --> ');
+    const current=Object.keys(state.historyReportValues).length?state.historyReportValues:state.values;
+    return hasValue(current,f.id)?'Dinamometría: '+gripText(current[f.id],latestHeight(),Object.keys(state.historyReportValues).length?state.historyReportAge:state.age,Object.keys(state.historyReportValues).length?state.historyReportSex:state.sex):null;
+  }
   const records=sortedMeasurements().filter(r=>hasValue(r.values,f.id));
   const values=records.map(r=>measurementValue(f,r)).filter(v=>v!==null);
   if(!values.length){const current=Object.keys(state.historyReportValues).length?state.historyReportValues:state.values;return hasValue(current,f.id)?humanField(f,current[f.id],current,state.historyReportDerived):null;}
@@ -175,7 +297,7 @@ function noteMissingHeight(){
 function buildText(){
   const groups=[];let num=0;
   for(const c of CATEGORIES){
-    const valid=FIELDS.filter(f=>f.cat===c.id&&state.selected.has(f.id)&&(state.noteMode==='evolution'?(state.measurements.some(r=>hasValue(r.values,f.id))||hasValue(state.historyReportValues,f.id)||hasValue(state.values,f.id)):hasValue(state.values,f.id)));
+    const valid=selectableFields.filter(f=>f.cat===c.id&&state.selected.has(f.id)&&(state.noteMode==='evolution'?(state.measurements.some(r=>hasValue(r.values,f.id))||hasValue(state.historyReportValues,f.id)||hasValue(state.values,f.id)):hasValue(state.values,f.id)));
     const lines=valid.map(f=>state.noteMode==='evolution'?evolutionField(f):humanField(f,state.values[f.id])).filter(Boolean);
     if(!lines.length)continue;num+=lines.length;groups.push({name:c.name,lines});
   }
@@ -213,15 +335,15 @@ function addMeasurement(){
   const values=Object.fromEntries(Object.entries(state.values).filter(([id])=>hasValue(state.values,id)));
   if(!Object.keys(values).length){toast('Introduce al menos un valor para añadir la medición.');return;}
   if(state.measurements.some(r=>measurementStamp(r)===measurementStamp({date,time})&&r.id!==state.editingMeasurementId)){toast('Ya hay una medición en esa fecha y hora. Usa «Editar» para corregirla.');return;}
-  const record={id:state.editingMeasurementId||String(++state.measurementSequence),date,time,values:{...values},derived:[...state.derivedFields],sex:state.sex,demo:state.demo};
+  const record={id:state.editingMeasurementId||String(++state.measurementSequence),date,time,values:{...values},derived:[...state.derivedFields],sex:state.sex,age:state.age,demo:state.demo};
   const index=state.measurements.findIndex(r=>r.id===record.id);
   if(index<0)state.measurements.push(record);else state.measurements[index]=record;
-  clearFile();state.sex=record.sex;$('sexSelect').value=record.sex;state.noteMode='evolution';renderPreview();toast('Medición añadida a la evolución.');
+  clearFile();setReferenceMetadata({sex:record.sex,age:record.age});state.noteMode='evolution';renderPreview();toast('Medición añadida a la evolución.');
 }
 function editMeasurement(id){
   if(state.busy)return;
   const record=state.measurements.find(r=>r.id===id);if(!record)return;
-  clearFile();state.editingMeasurementId=id;state.demo=record.demo;state.sex=record.sex;$('sexSelect').value=record.sex;$('measurementDate').value=record.date;$('measurementTime').value=record.time||'';
+  clearFile();state.editingMeasurementId=id;state.demo=record.demo;setReferenceMetadata({sex:record.sex,age:record.age??null});$('measurementDate').value=record.date;$('measurementTime').value=record.time||'';
   setValues({...record.values},'measurement',{derived:record.derived});
   $('manualMeasurement').open=true;$('measurementDate').focus();
 }
@@ -230,7 +352,7 @@ function renderPreview(){
   const missingHeight=noteMissingHeight();
   $('calcWarning').hidden=!missingHeight;
   $('copyButton').disabled=!note||!state.verified||noteHasDemo()||state.busy||missingHeight;
-  $('resultDisclaimer').textContent=noteHasDemo()?'Los datos mostrados son ficticios. Para copiar, carga un informe real y verifica sus valores.':'No se generan diagnósticos ni interpretaciones automáticas.';
+  $('resultDisclaimer').textContent=noteHasDemo()?'Los datos mostrados son ficticios. Para copiar, carga un informe real y verifica sus valores.':'Los cortes y percentiles son referencias orientativas, no diagnósticos.';
   document.querySelectorAll('.step').forEach((s,i)=>s.classList.toggle('active',i===0?true:i===1?!!Object.keys(state.values).length:!!note));
   renderMeasurements();
 }
@@ -239,13 +361,13 @@ function renderTemplates(){
 }
 function renderModalFields(){
   const search=state.templateSearch.trim().toLocaleLowerCase('es');let html='';
-  for(const category of CATEGORIES){const list=FIELDS.filter(f=>f.cat===category.id&&(!search||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(search)));if(!list.length)continue;
+  for(const category of CATEGORIES){const list=selectableFields.filter(f=>f.cat===category.id&&(!search||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(search)));if(!list.length)continue;
     html+=`<div class="template-field-group"><div class="template-field-group-heading"><b>${escapeHtml(category.name)}</b><span>${list.filter(f=>state.templateDraftFields.has(f.id)).length} de ${list.length}</span></div>`;
     for(const f of list){html+=`<label class="template-field-option"><input type="checkbox" data-template-field="${f.id}" ${state.templateDraftFields.has(f.id)?'checked':''}/><span>${escapeHtml(f.short||f.name)}<small>${escapeHtml(f.short?f.name:displayUnit(f))}</small></span><span class="template-field-unit">${escapeHtml(displayUnit(f))}</span></label>`;}
     html+='</div>';
   }
   $('templateFields').innerHTML=html||'<p class="template-empty">No hay parámetros que coincidan con la búsqueda.</p>';
-  $('templateSelectedCount').textContent=`${state.templateDraftFields.size} de ${FIELDS.length} parámetros incluidos`;
+  $('templateSelectedCount').textContent=`${state.templateDraftFields.size} de ${selectableFields.length} parámetros incluidos`;
   $('templateSelectAll').textContent=search?'Marcar resultados':'Marcar todos';
   $('templateClearAll').textContent=search?'Desmarcar resultados':'Desmarcar todos';
 }
@@ -265,7 +387,7 @@ function closeModal(){$('templateModal').hidden=true;state.editingTemplateId=nul
 function saveTemplate(){
   const name=$('templateName').value.trim();if(!name){toast('Escribe un nombre para tu plantilla.');$('templateName').focus();return;}
   if(!state.templateDraftFields.size){toast('Selecciona al menos un parámetro para la plantilla.');return;}
-  const fields=FIELDS.filter(f=>state.templateDraftFields.has(f.id)).map(f=>f.id);
+  const fields=selectableFields.filter(f=>state.templateDraftFields.has(f.id)).map(f=>f.id);
   const description=$('templateDescription').value.trim();let id=state.editingTemplateId;const isNew=!id;let saved=false;
   if(id&&BUILTINS.some(t=>t.id===id)){
     state.overrides[id]={name,description,fields,format:BUILTINS.find(t=>t.id===id).format};
@@ -574,8 +696,8 @@ function parseBodygramCrops({header='',composition='',results='',indices='',extr
       if(Math.abs(actual-calculated)>.25){delete found[id];needsReview.push(id);}
     }
   }
-  const sex=/\bsexo\s*:?\s*mujer\b/.test(summary)?'female':/\bsexo\s*:?\s*hombre\b/.test(summary)?'male':null;
-  return {values:found,sex,derived,needsReview:[...new Set(needsReview)].filter(id=>!derived.includes(id))};
+  const {sex,age}=patientMetadata(header);
+  return {values:found,sex,age,derived,needsReview:[...new Set(needsReview)].filter(id=>!derived.includes(id))};
 }
 
 // Historical Bodygram tables: keep column geometry, timestamps and sparse cells.
@@ -701,7 +823,7 @@ function tsvCells(tsv,xs,bandHeight,rowCount){
   return cells.map(row=>row.map(words=>words.sort((a,b)=>a.x-b.x).map(w=>w.text).join('')));
 }
 function installHistory(result){
-  state.historyReportValues={...state.values};state.historyReportDerived=new Set(state.derivedFields);
+  state.historyReportValues={...state.values};state.historyReportDerived=new Set(state.derivedFields);state.historyReportAge=state.age;state.historyReportSex=state.sex;
   state.measurements=result.records.map(r=>({...r,id:String(++state.measurementSequence),sex:state.sex,demo:false}));
   state.historyIssues=result.issues;state.editingMeasurementId=null;
   if(result.records.length)state.historyStatus='ready';
@@ -710,7 +832,7 @@ function installHistory(result){
     state.noteMode='evolution';
     // Every available historical parameter is initially included. The user
     // can still switch models or deselect individual parameters afterwards.
-    for(const record of state.measurements)for(const id of Object.keys(record.values))state.selected.add(id);
+    if(!state.selectionExplicit&&state.templateId==='general'&&!state.overrides.general)for(const record of state.measurements)for(const id of Object.keys(record.values))if(isSelectable(id))state.selected.add(id);
     resetVerification();renderFields();renderPreview();
   }
 }
@@ -889,14 +1011,14 @@ async function readPdfHistory(doc,worker){
 async function loadPdf(file){
   if(!file||(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')){toast('Selecciona un archivo PDF.');return;}
   if(file.size>25*1024*1024){toast('El PDF supera los 25 MB permitidos.');return;}
-  state.measurements=[];state.historyStatus='idle';state.historyIssues=[];state.historyReportValues={};state.historyReportDerived=new Set();state.noteMode='current';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';setBusy(true);state.sex='all';$('sexSelect').value='all';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.file=file;state.fileUrl=URL.createObjectURL(file);state.demo=false;state.pdfBytes=null;state.rawText='';setValues({},'');$('fileSummary').hidden=false;$('fileName').textContent=file.name;$('fileInfo').textContent=`${(file.size/1024/1024).toFixed(2).replace('.',',')} MB · abriendo...`;
+  state.measurements=[];state.historyStatus='idle';state.historyIssues=[];state.historyReportValues={};state.historyReportDerived=new Set();state.noteMode='current';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';setBusy(true);state.sex='all';state.age=null;$('ageInput').value='';$('sexSelect').value='all';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.file=file;state.fileUrl=URL.createObjectURL(file);state.demo=false;state.pdfBytes=null;state.rawText='';setValues({},'');$('fileSummary').hidden=false;$('fileName').textContent=file.name;$('fileInfo').textContent=`${(file.size/1024/1024).toFixed(2).replace('.',',')} MB · abriendo...`;
   try{
     showStatus('Abriendo PDF y buscando texto reconocible...');
     state.pdfBytes=new Uint8Array(await file.arrayBuffer());
     const pdfjs=await getPdfLibrary();const doc=await pdfjs.getDocument({data:state.pdfBytes.slice(),useSystemFonts:true}).promise;
     const pages=Math.min(doc.numPages,12);const chunks=[];
     for(let i=1;i<=pages;i++){showStatus(`Leyendo texto de la página ${i} de ${pages}...`);const page=await doc.getPage(i);const content=await page.getTextContent();chunks.push(extractLinesFromItems(content.items));}
-    state.rawText=chunks.join('\f');
+    state.rawText=chunks.join('\f');setReferenceMetadata(patientMetadata(state.rawText));
     let found=parseReport(state.rawText);
     const textComments=extractCommentMeasurements(state.rawText).values;
     const reportCount=Object.keys(found).filter(id=>!(id in textComments)).length;
@@ -927,7 +1049,7 @@ async function runOcr(existingDoc=null,automatic=false){
     worker=await createOcrWorker();
     const specialized=await recognizeBodygram(doc,worker);
     if(specialized){
-      if(specialized.sex){state.sex=specialized.sex;$('sexSelect').value=state.sex;}
+      setReferenceMetadata(specialized);
       const pageNumbers=Array.from({length:Math.min(doc.numPages,12)},(_,i)=>i+1);
       const comments=await readPdfComments(doc,pageNumbers,worker);
       const textComments=extractCommentMeasurements(state.rawText).values;
@@ -947,13 +1069,13 @@ async function runOcr(existingDoc=null,automatic=false){
     await worker.setParameters({tessedit_pageseg_mode:'3'});
     const pages=Math.min(doc.numPages,12);let text='';
     for(let i=1;i<=pages;i++){showStatus(`Aplicando OCR a la página ${i} de ${pages}...`);const page=await doc.getPage(i);const viewport=page.getViewport({scale:2.0});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);await page.render({canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport}).promise;const result=await worker.recognize(canvas);text+='\f'+result.data.text;canvas.width=canvas.height=0;}
-    state.rawText+=(state.rawText?'\n':'')+text;const found=parseReport(state.rawText);setValues(found,'ocr');const history=await readPdfHistory(doc,worker);installHistory(history);$('fileInfo').textContent=`${doc.numPages} página${doc.numPages===1?'':'s'} · ${Object.keys(found).length} datos identificados (OCR)`;
+    state.rawText+=(state.rawText?'\n':'')+text;setReferenceMetadata(patientMetadata(state.rawText));const found=parseReport(state.rawText);setValues(found,'ocr');const history=await readPdfHistory(doc,worker);installHistory(history);$('fileInfo').textContent=`${doc.numPages} página${doc.numPages===1?'':'s'} · ${Object.keys(found).length} datos identificados (OCR)`;
     showStatus(history.records.length?`Evolutivo detectado automáticamente: ${history.records.length} mediciones. Revisa los datos antes de copiar.`:Object.keys(found).length?`OCR terminado: ${Object.keys(found).length} valores candidatos. Es imprescindible revisarlos y corregirlos si procede.`:'El OCR ha finalizado, pero no ha identificado campos con suficiente seguridad. Puedes introducir los valores manualmente.',Object.keys(found).length?'success':'error');
   }catch(err){state.historyStatus='unreadable';console.error('Error OCR',err);showStatus(`No se ha podido completar el OCR local (${err.message||'error'}). Puedes introducir los datos manualmente.`, 'error');if(!automatic)toast('Error al ejecutar OCR.');}
   finally{if(worker)await worker.terminate().catch(()=>{});setBusy(false);renderPreview();}
 }
-function clearFile(){state.historyStatus='idle';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.fileUrl=null;state.file=null;state.pdfBytes=null;state.rawText='';state.demo=false;state.sex='all';$('sexSelect').value='all';$('fileSummary').hidden=true;$('fileInput').value='';setValues({},'');setBusy(false);showStatus('Los PDF escaneados se leerán mediante reconocimiento óptico de caracteres (OCR).');}
-function loadDemo(){clearFile();state.demo=true;setValues({weight:'68,4',height:'162',bmi:'26,1',waist:'86',calf:'34',resistance:'548',reactance:'58',phase:'6,0',spa:'-0,8',fm:'20,7',fm_pct:'30,3',ffm:'47,7',ffmi:'18,2',fmi:'7,9',bcm:'25,6',mm:'24,1',smm:'22,5',smi:'8,6',tbw:'34,8',hydration:'73,0',ecw:'14,5',icw:'20,3',ecw_tbw:'41,7'},'demo');showStatus('Datos de demostración inventados. No deben incorporarse a ninguna historia clínica.', 'success');toast('Ejemplo ficticio cargado.');}
+function clearFile(){state.historyStatus='idle';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.fileUrl=null;state.file=null;state.pdfBytes=null;state.rawText='';state.demo=false;state.sex='all';state.age=null;$('ageInput').value='';$('sexSelect').value='all';$('fileSummary').hidden=true;$('fileInput').value='';setValues({},'');setBusy(false);showStatus('Los PDF escaneados se leerán mediante reconocimiento óptico de caracteres (OCR).');}
+function loadDemo(){clearFile();state.demo=true;setReferenceMetadata({age:40,sex:'female'});setValues({grip_strength:'24 kg',weight:'68,4',height:'162',bmi:'26,1',waist:'86',calf:'34',resistance:'548',reactance:'58',phase:'6,0',spa:'-0,8',fm:'20,7',fm_pct:'30,3',ffm:'47,7',ffmi:'18,2',fmi:'7,9',bcm:'25,6',mm:'24,1',smm:'22,5',smi:'8,6',tbw:'34,8',hydration:'73,0',ecw:'14,5',icw:'20,3',ecw_tbw:'41,7'},'demo');showStatus('Datos de demostración inventados. No deben incorporarse a ninguna historia clínica.', 'success');toast('Ejemplo ficticio cargado.');}
 
 document.querySelectorAll('[data-note-mode]').forEach(b=>b.addEventListener('click',()=>{state.noteMode=b.dataset.noteMode;resetVerification();renderPreview();}));
 $('addMeasurement').addEventListener('click',addMeasurement);
@@ -975,13 +1097,14 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 $('goTemplates').addEventListener('click',()=>showView('templates'));$('backToWorkspace').addEventListener('click',()=>showView('workspace'));
 document.querySelectorAll('[data-format]').forEach(b=>b.addEventListener('click',()=>{state.format=b.dataset.format;resetVerification();renderFormats();renderPreview();}));
 $('includeCutoffs').addEventListener('change',e=>{state.includeCutoffs=e.target.checked;resetVerification();renderPreview();});
-$('sexSelect').addEventListener('change',e=>{state.sex=e.target.value;resetVerification();renderPreview();});
+$('sexSelect').addEventListener('change',e=>{state.sex=e.target.value;if(!state.editingMeasurementId&&Object.keys(state.historyReportValues).length)state.historyReportSex=state.sex;resetVerification();renderPreview();});
+$('ageInput').addEventListener('input',e=>{state.age=validAge(e.target.value);if(!state.editingMeasurementId&&Object.keys(state.historyReportValues).length)state.historyReportAge=state.age;resetVerification();renderPreview();});
 $('templateSelect').addEventListener('change',e=>applyTemplate(e.target.value));
 $('fieldSearch').addEventListener('input',renderFields);
-$('fieldsContainer').addEventListener('change',e=>{const id=e.target.dataset.fieldCheck;if(!id)return;if(e.target.checked)state.selected.add(id);else state.selected.delete(id);resetVerification();renderFields();renderPreview();});
+$('fieldsContainer').addEventListener('change',e=>{const id=e.target.dataset.fieldCheck;if(!isSelectable(id))return;state.selectionExplicit=true;if(e.target.checked)state.selected.add(id);else state.selected.delete(id);resetVerification();renderFields();renderPreview();});
 $('fieldsContainer').addEventListener('input',e=>{const id=e.target.dataset.fieldValue;if(!id)return;const field=fieldById(id);const raw=field?.textValue?e.target.value.slice(0,160):e.target.value.replace(/[^\d,\.\-+]/g,'').slice(0,20);if(raw)state.values[id]=raw;else delete state.values[id];if(!state.editingMeasurementId&&Object.keys(state.historyReportValues).length){if(raw)state.historyReportValues[id]=raw;else delete state.historyReportValues[id];}resetVerification();$('detectedBadge').textContent=`${Object.values(state.values).filter(Boolean).length} detectados`;$('selectionCount').textContent=`${state.selected.size} seleccionados`;renderPreview();});
-$('selectDetected').addEventListener('click',()=>{const records=state.noteMode==='evolution'?state.measurements:[{values:state.values}];state.selected=new Set(records.flatMap(r=>Object.keys(r.values).filter(id=>hasValue(r.values,id))));resetVerification();renderFields();renderPreview();});
-$('clearSelected').addEventListener('click',()=>{state.selected.clear();resetVerification();renderFields();renderPreview();});
+$('selectDetected').addEventListener('click',()=>{const records=state.noteMode==='evolution'?state.measurements:[{values:state.values}];state.selectionExplicit=true;state.selected=new Set([...records,{values:state.historyReportValues}, {values:state.values}].flatMap(r=>Object.keys(r.values).filter(id=>isSelectable(id)&&hasValue(r.values,id))));resetVerification();renderFields();renderPreview();});
+$('clearSelected').addEventListener('click',()=>{state.selectionExplicit=true;state.selected.clear();resetVerification();renderFields();renderPreview();});
 $('verifiedCheck').addEventListener('change',e=>{state.verified=e.target.checked;renderPreview();});
 $('copyButton').addEventListener('click',async()=>{if(!state.verified||noteHasDemo()||state.busy||noteMissingHeight())return;const content=buildText();if(!content)return;try{await navigator.clipboard.writeText(content);toast('Texto copiado. Ya puedes pegarlo en la HC.');}catch{const node=document.createElement('textarea');node.value=content;document.body.appendChild(node);node.select();const okay=document.execCommand('copy');node.remove();toast(okay?'Texto copiado.':'No se ha podido copiar. Selecciona el texto manualmente.');}});
 $('dropzone').addEventListener('click',()=>$('fileInput').click());$('dropzone').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fileInput').click();}});
@@ -994,8 +1117,8 @@ $('saveTemplateFromSelection').addEventListener('click',()=>openModal());$('newT
 $('templateGrid').addEventListener('click',e=>{const use=e.target.closest('[data-use]');if(use){applyTemplate(use.dataset.use);showView('workspace');return;}const edit=e.target.closest('[data-edit]');if(edit){openModal(edit.dataset.edit);return;}const rest=e.target.closest('[data-restore]');if(rest){const base=BUILTINS.find(t=>t.id===rest.dataset.restore);if(!base||!confirm(`¿Restaurar los parámetros originales del modelo «${base.name}»?`))return;delete state.overrides[base.id];persistOverrides();if(state.templateId===base.id)applyTemplate(base.id);renderTemplateSelect();renderTemplates();toast('Modelo restaurado a sus valores originales.');return;}const del=e.target.closest('[data-delete]');if(del){const t=state.custom.find(x=>x.id===del.dataset.delete);if(!t||!confirm(`¿Eliminar la plantilla «${t.name}»?`))return;state.custom=state.custom.filter(x=>x.id!==t.id);if(state.templateId===t.id)applyTemplate('general');persistTemplates();renderTemplateSelect();renderTemplates();toast('Plantilla eliminada.');}});
 $('templateFieldSearch').addEventListener('input',e=>{state.templateSearch=e.target.value;renderModalFields();});
 $('templateFields').addEventListener('change',e=>{const id=e.target.dataset.templateField;if(!id)return;if(e.target.checked)state.templateDraftFields.add(id);else state.templateDraftFields.delete(id);refreshModalFields();});
-$('templateSelectAll').addEventListener('click',()=>{const filter=state.templateSearch.toLocaleLowerCase('es').trim();for(const f of FIELDS){if(!filter||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(filter))state.templateDraftFields.add(f.id);}refreshModalFields();});
-$('templateClearAll').addEventListener('click',()=>{const filter=state.templateSearch.toLocaleLowerCase('es').trim();for(const f of FIELDS){if(!filter||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(filter))state.templateDraftFields.delete(f.id);}refreshModalFields();});
+$('templateSelectAll').addEventListener('click',()=>{const filter=state.templateSearch.toLocaleLowerCase('es').trim();for(const f of selectableFields){if(!filter||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(filter))state.templateDraftFields.add(f.id);}refreshModalFields();});
+$('templateClearAll').addEventListener('click',()=>{const filter=state.templateSearch.toLocaleLowerCase('es').trim();for(const f of selectableFields){if(!filter||`${f.name} ${f.short||''} ${f.unit}`.toLocaleLowerCase('es').includes(filter))state.templateDraftFields.delete(f.id);}refreshModalFields();});
 $('closeModal').addEventListener('click',closeModal);$('cancelModal').addEventListener('click',closeModal);$('templateModal').addEventListener('click',e=>{if(e.target===$('templateModal'))closeModal();});$('confirmTemplate').addEventListener('click',saveTemplate);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('templateModal').hidden)closeModal();});
 $('currentDate').textContent=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'numeric'}).format(new Date());
 renderTemplateSelect();renderFields();renderFormats();renderPreview();
