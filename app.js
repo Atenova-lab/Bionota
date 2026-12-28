@@ -66,7 +66,7 @@ const BUILTINS = [
 ];
 const STORE_KEY = 'bionota_templates_v1';
 const OVERRIDES_KEY = 'bionota_builtin_overrides_v1';
-const state = { historyStatus:'idle', historyIssues:[], historyReportValues:{}, historyReportDerived:new Set(), historyReportAge:null, historyReportSex:'all', values:{}, derivedFields:new Set(), selected:new Set(BUILTINS[0].fields), templateId:'general', format:'compact', noteMode:'current', measurements:[], editingMeasurementId:null, measurementSequence:0, includeCutoffs:true, sex:'all', age:null, selectionExplicit:false, custom:readTemplates(), overrides:readOverrides(), rawText:'', source:'', file:null, fileUrl:null, pdfBytes:null, demo:false, verified:false, busy:false, editingTemplateId:null, templateDraftFields:new Set(), templateSearch:'' };
+const state = { historyStatus:'idle', historyIssues:[], historyReportValues:{}, historyReportDerived:new Set(), historyReportAge:null, historyReportSex:'all', values:{}, derivedFields:new Set(), selected:new Set(BUILTINS[0].fields), templateId:'general', format:'compact', noteMode:'current', measurements:[], editingMeasurementId:null, measurementSequence:0, includeCutoffs:true, sex:'all', age:null, birthDate:null, referenceDate:null, printedAge:null, ambiguousReferenceDate:false, selectionExplicit:false, custom:readTemplates(), overrides:readOverrides(), rawText:'', source:'', file:null, fileUrl:null, pdfBytes:null, demo:false, verified:false, busy:false, editingTemplateId:null, templateDraftFields:new Set(), templateSearch:'' };
 
 if(state.overrides.general)state.selected=new Set(state.overrides.general.fields);
 const $ = id => document.getElementById(id);
@@ -189,15 +189,68 @@ function validAge(value){
   if(value===null||value===undefined||String(value).trim()==='')return null;
   const n=Number(value);return Number.isInteger(n)&&n>=0&&n<=130?n:null;
 }
+// Dates are interpreted as printed in the Spanish report, not in the browser's locale.
+const REPORT_DATE_PATTERN=String.raw`(?:\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}|\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{4})(?!\d)`;
+function reportDate(raw){
+  const parts=String(raw||'').trim().split(/\s*[-/.]\s*/);
+  if(parts.length!==3||!parts.every(p=>/^\d+$/.test(p)))return null;
+  let [y,m,d]=parts[0].length===4?parts:[parts[2],parts[1],parts[0]];
+  if(y.length!==4||Number(y)<1800)return null;
+  const iso=[y,m.padStart(2,'0'),d.padStart(2,'0')].join('-');
+  return validMeasurementDate(iso)?iso:null;
+}
+function ageAtDate(birthDate,referenceDate){
+  if(!validMeasurementDate(birthDate||'')||!validMeasurementDate(referenceDate||'')||referenceDate<birthDate)return null;
+  return validAge(Number(referenceDate.slice(0,4))-Number(birthDate.slice(0,4))-(referenceDate.slice(5)<birthDate.slice(5)?1:0));
+}
 function patientMetadata(text){
   const summary=norm(text);
-  const ages=[...new Set([...summary.matchAll(/\b(?:edad|age|eta)\s*:?\s*(\d{1,3})(?![\d.,])/g)].map(m=>validAge(m[1])).filter(v=>v!==null))];
-  const sexes=[...new Set([...summary.matchAll(/\b(?:sexo|sex|sesso)\s*:?\s*(mujer|femenino|female|femmina|hombre|masculino|male|maschio)\b/g)].map(m=>/^(mujer|femenino|female|femmina)$/.test(m[1])?'female':'male'))];
-  return {age:ages.length===1?ages[0]:null,sex:sexes.length===1?sexes[0]:null};
+  const unique=values=>{const set=[...new Set(values.filter(v=>v!==null))];return set.length===1?set[0]:null;};
+  const dates=(label)=>[...summary.matchAll(new RegExp(label+String.raw`\s*[:=]?\s*(`+REPORT_DATE_PATTERN+')','g'))].map(m=>reportDate(m[1]));
+  const birthDates=dates(String.raw`\b(?:(?:fecha\s+(?:de\s+)?|f\s*\.\s*)?nacimiento|fecha\s+(?:de\s+)?nac\.?|date\s+of\s+birth|dob)`);
+  // In Bodygram HBO the measurement date is printed immediately AFTER
+  // "(ID: … - EDAD: …)" on the patient header, without a date label.
+  const headerDates=dates(String.raw`(?:\b(?:edad|age|eta)\s*:?\s*\d{1,3}\s*(?:anos\s*)?\)|\(\s*id\s*:\s*[^)]{1,100}\))\s*`);
+  const examDates=dates(String.raw`\b(?:fecha\s+(?:(?:de(?:l|\s+la)?\s+)?(?:medicion|medida|prueba|examen|analisis|evaluacion|consulta|visita|test))|measurement\s+date|exam\s+date)`);
+  // Only an otherwise unqualified "Fecha:" counts, not printing or birth dates.
+  const genericDates=dates(String.raw`\bfecha\s*:`);
+  const candidates=[...headerDates,...examDates];
+  const birthDate=unique(birthDates),referenceDate=unique(candidates.length?candidates:genericDates);
+  const printedAge=unique([...summary.matchAll(/\b(?:edad|age|eta)\s*:?\s*(\d{1,3})(?![\d.,])/g)].map(m=>validAge(m[1])));
+  const sex=unique([...summary.matchAll(/\b(?:sexo|sex|sesso)\s*:?\s*(mujer|femenin[oa]|female|femmina|hombre|masculin[oa]|male|maschio|varon)\b/g)].map(m=>/^(mujer|femenin[oa]|female|femmina)$/.test(m[1])?'female':'male'));
+  // A pair of valid-looking but incompatible dates must not silently fall back.
+  const ambiguousReferenceDate=new Set((candidates.length?candidates:genericDates).filter(Boolean)).size>1;
+  const age=birthDate&&referenceDate?ageAtDate(birthDate,referenceDate):printedAge;
+  return {birthDate,referenceDate,printedAge,age,sex,ambiguousReferenceDate};
 }
-function setReferenceMetadata({age=null,sex=null}={}){
-  if(age!==null){state.age=age;$('ageInput').value=String(age);}
+function refreshReferenceAge(){
+  state.age=state.birthDate&&state.referenceDate?ageAtDate(state.birthDate,state.referenceDate):state.printedAge;
+  $('birthDateInput').value=state.birthDate||'';
+  $('referenceDateInput').value=state.referenceDate||'';
+  $('ageInput').value=state.age??'';
+  $('ageInput').readOnly=!!(state.birthDate&&state.referenceDate);
+  $('referenceAgeHint').textContent=state.birthDate&&state.referenceDate?(state.age===null?'Fechas incompatibles. Revísalas.':'Edad calculada en años cumplidos en la fecha de la prueba.'):'Si no se reconocen las fechas, puedes indicarlas o introducir la edad de la prueba.';
+}
+function setReferenceMetadata({age=null,printedAge=age,sex=null,birthDate=null,referenceDate=null,ambiguousReferenceDate=false}={}){
+  if(birthDate)state.birthDate=birthDate;
+  if(referenceDate){state.referenceDate=referenceDate;state.ambiguousReferenceDate=false;}
+  else if(ambiguousReferenceDate)state.ambiguousReferenceDate=true;
+  if(printedAge!==null)state.printedAge=printedAge;
   if(sex){state.sex=sex;$('sexSelect').value=sex;}
+  refreshReferenceAge();
+}
+function resetReferenceMetadata(){
+  state.sex='all';state.birthDate=null;state.referenceDate=null;state.printedAge=null;state.ambiguousReferenceDate=false;
+  $('sexSelect').value='all';refreshReferenceAge();
+}
+function updateImportedReference(){
+  if(state.editingMeasurementId||!Object.keys(state.historyReportValues).length)return;
+  state.historyReportAge=state.age;state.historyReportSex=state.sex;
+  for(const record of state.measurements.filter(r=>r.imported)){
+    record.birthDate=state.birthDate;
+    record.age=ageAtDate(state.birthDate,record.date);
+    record.sex=state.sex;
+  }
 }
 function gripReading(raw){
   const clean=norm(raw);
@@ -243,7 +296,7 @@ function gripAssessment(raw,height,age,sex){
   const reading=gripReading(raw),kg=reading?.kg??null,h=heightMeters(height),years=validAge(age),norms=GRIP_NORMS[sex];
   if(reading?.source==='mean-only')return {error:'falta el máximo de los intentos; no se puede deducir de la media'};
   if(kg===null)return {error:'valor en kg no interpretable'};
-  if(years===null||!norms||h===null)return {error:'faltan edad, sexo o talla válidos'};
+  if(years===null||!norms||h===null){const missing=[years===null?'edad':null,!norms?'sexo':null,h===null?'talla':null].filter(Boolean);return {error:'falta indicar '+missing.join(', ')};}
   if(years<20)return {error:'referencia disponible desde 20 años'};
   const adjusted=kg/(h*h),row=norms[Math.min(16,Math.floor((years-20)/5))];
   let p=adjusted<row[0]?'<P5':'>P95';
@@ -363,15 +416,15 @@ function addMeasurement(){
   const values=Object.fromEntries(Object.entries(state.values).filter(([id])=>hasValue(state.values,id)));
   if(!Object.keys(values).length){toast('Introduce al menos un valor para añadir la medición.');return;}
   if(state.measurements.some(r=>measurementStamp(r)===measurementStamp({date,time})&&r.id!==state.editingMeasurementId)){toast('Ya hay una medición en esa fecha y hora. Usa «Editar» para corregirla.');return;}
-  const record={id:state.editingMeasurementId||String(++state.measurementSequence),date,time,values:{...values},derived:[...state.derivedFields],sex:state.sex,age:state.age,demo:state.demo};
+  const record={id:state.editingMeasurementId||String(++state.measurementSequence),date,time,values:{...values},derived:[...state.derivedFields],sex:state.sex,birthDate:state.birthDate,age:state.birthDate?ageAtDate(state.birthDate,date):state.age,demo:state.demo};
   const index=state.measurements.findIndex(r=>r.id===record.id);
   if(index<0)state.measurements.push(record);else state.measurements[index]=record;
-  clearFile();setReferenceMetadata({sex:record.sex,age:record.age});state.noteMode='evolution';renderPreview();toast('Medición añadida a la evolución.');
+  clearFile();setReferenceMetadata({sex:record.sex,birthDate:record.birthDate});state.noteMode='evolution';renderPreview();toast('Medición añadida a la evolución.');
 }
 function editMeasurement(id){
   if(state.busy)return;
   const record=state.measurements.find(r=>r.id===id);if(!record)return;
-  clearFile();state.editingMeasurementId=id;state.demo=record.demo;setReferenceMetadata({sex:record.sex,age:record.age??null});$('measurementDate').value=record.date;$('measurementTime').value=record.time||'';
+  clearFile();state.editingMeasurementId=id;state.demo=record.demo;setReferenceMetadata({sex:record.sex,age:record.age??null,birthDate:record.birthDate,referenceDate:record.date});$('measurementDate').value=record.date;$('measurementTime').value=record.time||'';
   setValues({...record.values},'measurement',{derived:record.derived});
   $('manualMeasurement').open=true;$('measurementDate').focus();
 }
@@ -642,7 +695,7 @@ function hboResultColumn(text){
   lines.forEach((line,i)=>{found[HBO_RESULT_ROWS[i].id]=hboNumToken(line)||(/^[o0]\s*l$/.test(line)?'0':null);});
   return found;
 }
-function parseBodygramCrops({header='',composition='',results='',indices='',extra=''}={}){
+function parseBodygramCrops({header='',metadata='',composition='',results='',indices='',extra=''}={}){
   if(!/parametro\s+resultado/.test(norm(composition))||!/indice de masa corporal/.test(norm(indices)))return null;
   const found={};const needsReview=[],derived=[];
   const summary=norm(header);
@@ -724,8 +777,8 @@ function parseBodygramCrops({header='',composition='',results='',indices='',extr
       if(Math.abs(actual-calculated)>.25){delete found[id];needsReview.push(id);}
     }
   }
-  const {sex,age}=patientMetadata(header);
-  return {values:found,sex,age,derived,needsReview:[...new Set(needsReview)].filter(id=>!derived.includes(id))};
+  const reference=patientMetadata(metadata||header);
+  return {values:found,...reference,derived,needsReview:[...new Set(needsReview)].filter(id=>!derived.includes(id))};
 }
 
 // Historical Bodygram tables: keep column geometry, timestamps and sparse cells.
@@ -851,8 +904,10 @@ function tsvCells(tsv,xs,bandHeight,rowCount){
   return cells.map(row=>row.map(words=>words.sort((a,b)=>a.x-b.x).map(w=>w.text).join('')));
 }
 function installHistory(result){
+  const latestDate=result.records.map(r=>r.date).filter(validMeasurementDate).sort().at(-1);
+  if(!state.referenceDate&&!state.ambiguousReferenceDate&&latestDate)setReferenceMetadata({referenceDate:latestDate});
   state.historyReportValues={...state.values};state.historyReportDerived=new Set(state.derivedFields);state.historyReportAge=state.age;state.historyReportSex=state.sex;
-  state.measurements=result.records.map(r=>({...r,id:String(++state.measurementSequence),sex:state.sex,demo:false}));
+  state.measurements=result.records.map(r=>({...r,id:String(++state.measurementSequence),sex:state.sex,birthDate:state.birthDate,age:ageAtDate(state.birthDate,r.date),imported:true,demo:false}));
   state.historyIssues=result.issues;state.editingMeasurementId=null;
   if(result.records.length)state.historyStatus='ready';
   else state.historyStatus=result.failed||result.tableDetected?'unreadable':'missing';
@@ -882,10 +937,21 @@ function hboCrop(canvas,left,top,right,bottom){
   context.drawImage(canvas,x,y,w,h,0,0,cropped.width,cropped.height);
   return cropped;
 }
+async function readBodygramMetadata(doc,worker){
+  const page=await doc.getPage(1),viewport=page.getViewport({scale:3.0});
+  const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  let cropped;
+  try{
+    await page.render({canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport}).promise;
+    cropped=hboCrop(canvas,.025,.025,.98,.25);
+    return patientMetadata((await worker.recognize(cropped)).data.text);
+  }finally{if(cropped)cropped.width=cropped.height=0;canvas.width=canvas.height=0;}
+}
 async function recognizeBodygram(doc,worker){
   if(doc.numPages<4)return null;
   const sections={};
   const requests=[
+    {page:1,key:'metadata',crop:[.025,.025,.98,.25]},
     {page:1,key:'header',crop:[.04,.155,.965,.213]},
     {page:2,key:'composition',crop:[.041,.063,.448,.568]},
     {page:2,key:'results',crop:[.245,.070,.351,.568]},
@@ -1039,19 +1105,27 @@ async function readPdfHistory(doc,worker){
 async function loadPdf(file){
   if(!file||(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')){toast('Selecciona un archivo PDF.');return;}
   if(file.size>25*1024*1024){toast('El PDF supera los 25 MB permitidos.');return;}
-  state.measurements=[];state.historyStatus='idle';state.historyIssues=[];state.historyReportValues={};state.historyReportDerived=new Set();state.noteMode='current';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';setBusy(true);state.sex='all';state.age=null;$('ageInput').value='';$('sexSelect').value='all';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.file=file;state.fileUrl=URL.createObjectURL(file);state.demo=false;state.pdfBytes=null;state.rawText='';setValues({},'');$('fileSummary').hidden=false;$('fileName').textContent=file.name;$('fileInfo').textContent=`${(file.size/1024/1024).toFixed(2).replace('.',',')} MB · abriendo...`;
+  state.measurements=[];state.historyStatus='idle';state.historyIssues=[];state.historyReportValues={};state.historyReportDerived=new Set();state.noteMode='current';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';setBusy(true);resetReferenceMetadata();if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.file=file;state.fileUrl=URL.createObjectURL(file);state.demo=false;state.pdfBytes=null;state.rawText='';setValues({},'');$('fileSummary').hidden=false;$('fileName').textContent=file.name;$('fileInfo').textContent=`${(file.size/1024/1024).toFixed(2).replace('.',',')} MB · abriendo...`;
   try{
     showStatus('Abriendo PDF y buscando texto reconocible...');
     state.pdfBytes=new Uint8Array(await file.arrayBuffer());
     const pdfjs=await getPdfLibrary();const doc=await pdfjs.getDocument({data:state.pdfBytes.slice(),useSystemFonts:true}).promise;
     const pages=Math.min(doc.numPages,12);const chunks=[];
     for(let i=1;i<=pages;i++){showStatus(`Leyendo texto de la página ${i} de ${pages}...`);const page=await doc.getPage(i);const content=await page.getTextContent();chunks.push(extractLinesFromItems(content.items));}
-    state.rawText=chunks.join('\f');setReferenceMetadata(patientMetadata(state.rawText));
+    state.rawText=chunks.join('\f');setReferenceMetadata(patientMetadata(chunks[0]||state.rawText));
     let found=parseReport(state.rawText);
     const textComments=extractCommentMeasurements(state.rawText).values;
     const reportCount=Object.keys(found).filter(id=>!(id in textComments)).length;
     $('fileInfo').textContent=`${doc.numPages} página${doc.numPages===1?'':'s'} · ${Object.keys(found).length} datos identificados`;
     if(reportCount>=3){
+      if(!state.birthDate||!state.referenceDate||state.sex==='all'){
+        let metadataWorker;
+        try{
+          metadataWorker=await createOcrWorker();
+          setReferenceMetadata(await readBodygramMetadata(doc,metadataWorker));
+        }catch(error){console.warn('No se pudo completar la lectura de la cabecera.',error);}
+        finally{if(metadataWorker)await metadataWorker.terminate().catch(()=>{});}
+      }
       const scannedPages=chunks.flatMap((chunk,i)=>{
         const missingComments=/\bcomentarios?\b/i.test(chunk)&&!Object.keys(extractCommentMeasurements(chunk).values).length;
         return !chunk.trim()||missingComments?[i+1]:[];
@@ -1097,17 +1171,17 @@ async function runOcr(existingDoc=null,automatic=false){
     await worker.setParameters({tessedit_pageseg_mode:'3'});
     const pages=Math.min(doc.numPages,12);let text='';
     for(let i=1;i<=pages;i++){showStatus(`Aplicando OCR a la página ${i} de ${pages}...`);const page=await doc.getPage(i);const viewport=page.getViewport({scale:2.0});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);await page.render({canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport}).promise;const result=await worker.recognize(canvas);text+='\f'+result.data.text;canvas.width=canvas.height=0;}
-    state.rawText+=(state.rawText?'\n':'')+text;setReferenceMetadata(patientMetadata(state.rawText));const found=parseReport(state.rawText);setValues(found,'ocr');const history=await readPdfHistory(doc,worker);installHistory(history);$('fileInfo').textContent=`${doc.numPages} página${doc.numPages===1?'':'s'} · ${Object.keys(found).length} datos identificados (OCR)`;
+    state.rawText+=(state.rawText?'\n':'')+text;setReferenceMetadata(patientMetadata(text.split('\f')[1]||text));const found=parseReport(state.rawText);setValues(found,'ocr');const history=await readPdfHistory(doc,worker);installHistory(history);$('fileInfo').textContent=`${doc.numPages} página${doc.numPages===1?'':'s'} · ${Object.keys(found).length} datos identificados (OCR)`;
     showStatus(history.records.length?`Evolutivo detectado automáticamente: ${history.records.length} mediciones. Revisa los datos antes de copiar.`:Object.keys(found).length?`OCR terminado: ${Object.keys(found).length} valores candidatos. Es imprescindible revisarlos y corregirlos si procede.`:'El OCR ha finalizado, pero no ha identificado campos con suficiente seguridad. Puedes introducir los valores manualmente.',Object.keys(found).length?'success':'error');
   }catch(err){state.historyStatus='unreadable';console.error('Error OCR',err);showStatus(`No se ha podido completar el OCR local (${err.message||'error'}). Puedes introducir los datos manualmente.`, 'error');if(!automatic)toast('Error al ejecutar OCR.');}
   finally{if(worker)await worker.terminate().catch(()=>{});setBusy(false);renderPreview();}
 }
-function clearFile(){state.historyStatus='idle';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.fileUrl=null;state.file=null;state.pdfBytes=null;state.rawText='';state.demo=false;state.sex='all';state.age=null;$('ageInput').value='';$('sexSelect').value='all';$('fileSummary').hidden=true;$('fileInput').value='';setValues({},'');setBusy(false);showStatus('Los PDF escaneados se leerán mediante reconocimiento óptico de caracteres (OCR).');}
+function clearFile(){state.historyStatus='idle';state.editingMeasurementId=null;$('measurementDate').value='';$('measurementTime').value='';if(state.fileUrl)URL.revokeObjectURL(state.fileUrl);state.fileUrl=null;state.file=null;state.pdfBytes=null;state.rawText='';state.demo=false;resetReferenceMetadata();$('fileSummary').hidden=true;$('fileInput').value='';setValues({},'');setBusy(false);showStatus('Los PDF escaneados se leerán mediante reconocimiento óptico de caracteres (OCR).');}
 function loadDemo(){clearFile();state.demo=true;setReferenceMetadata({age:40,sex:'female'});setValues({grip_strength:'24 kg',weight:'68,4',height:'162',bmi:'26,1',waist:'86',calf:'34',resistance:'548',reactance:'58',phase:'6,0',spa:'-0,8',fm:'20,7',fm_pct:'30,3',ffm:'47,7',ffmi:'18,2',fmi:'7,9',bcm:'25,6',mm:'24,1',smm:'22,5',smi:'8,6',tbw:'34,8',hydration:'73,0',ecw:'14,5',icw:'20,3',ecw_tbw:'41,7'},'demo');showStatus('Datos de demostración inventados. No deben incorporarse a ninguna historia clínica.', 'success');toast('Ejemplo ficticio cargado.');}
 
 document.querySelectorAll('[data-note-mode]').forEach(b=>b.addEventListener('click',()=>{state.noteMode=b.dataset.noteMode;resetVerification();renderPreview();}));
 $('addMeasurement').addEventListener('click',addMeasurement);
-$('measurementDate').addEventListener('input',()=>{resetVerification();renderPreview();});
+$('measurementDate').addEventListener('input',()=>{if(state.birthDate){state.referenceDate=reportDate($('measurementDate').value);refreshReferenceAge();}resetVerification();renderPreview();});
 $('measurementTime').addEventListener('input',()=>{resetVerification();renderPreview();});
 $('measurementList').addEventListener('click',e=>{
   if(state.busy)return;
@@ -1125,8 +1199,9 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 $('goTemplates').addEventListener('click',()=>showView('templates'));$('backToWorkspace').addEventListener('click',()=>showView('workspace'));
 document.querySelectorAll('[data-format]').forEach(b=>b.addEventListener('click',()=>{state.format=b.dataset.format;resetVerification();renderFormats();renderPreview();}));
 $('includeCutoffs').addEventListener('change',e=>{state.includeCutoffs=e.target.checked;resetVerification();renderPreview();});
-$('sexSelect').addEventListener('change',e=>{state.sex=e.target.value;if(!state.editingMeasurementId&&Object.keys(state.historyReportValues).length)state.historyReportSex=state.sex;resetVerification();renderPreview();});
-$('ageInput').addEventListener('input',e=>{state.age=validAge(e.target.value);if(!state.editingMeasurementId&&Object.keys(state.historyReportValues).length)state.historyReportAge=state.age;resetVerification();renderPreview();});
+$('sexSelect').addEventListener('change',e=>{state.sex=e.target.value;updateImportedReference();resetVerification();renderPreview();});
+$('ageInput').addEventListener('input',e=>{state.printedAge=validAge(e.target.value);refreshReferenceAge();updateImportedReference();resetVerification();renderPreview();});
+for(const [id,key] of [['birthDateInput','birthDate'],['referenceDateInput','referenceDate']])$(id).addEventListener('input',e=>{state[key]=reportDate(e.target.value);state.printedAge=null;refreshReferenceAge();updateImportedReference();resetVerification();renderPreview();});
 $('templateSelect').addEventListener('change',e=>applyTemplate(e.target.value));
 $('fieldSearch').addEventListener('input',renderFields);
 $('fieldsContainer').addEventListener('change',e=>{const id=e.target.dataset.fieldCheck;if(!isSelectable(id))return;state.selectionExplicit=true;if(e.target.checked)state.selected.add(id);else state.selected.delete(id);resetVerification();renderFields();renderPreview();});
