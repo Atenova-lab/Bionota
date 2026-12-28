@@ -199,22 +199,46 @@ function setReferenceMetadata({age=null,sex=null}={}){
   if(age!==null){state.age=age;$('ageInput').value=String(age);}
   if(sex){state.sex=sex;$('sexSelect').value=sex;}
 }
-function gripKg(raw){
+function gripReading(raw){
   const clean=norm(raw);
-  const single=clean.match(/^(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?$/);
-  let observations=[];
-  if(single)observations=[single[1]];
-  else{
-    // Only clearly labelled hand readings; do not pick arbitrary numbers from prose.
-    const hand=/(?:mano\s+)?(derecha|izquierda|der|izq|d|i)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?/g;
-    const matches=[...clean.matchAll(hand)];
-    if(matches.length&&clean.replace(hand,'').replace(/[\s/;,]+/g,'')==='')observations=matches.map(m=>m[2]);
+  if(!clean)return null;
+  const asKg=input=>{
+    const m=input.trim().match(/^(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?$/);
+    if(!m)return null;
+    const kg=numberFromInput(m[1]);
+    return kg!==null&&kg>=0&&kg<=150?kg:null;
+  };
+  // Explicit documented mean takes precedence; never count it as a new attempt.
+  const labelledMean=clean.match(/(?:^|\(\s*|[\s;/|]+)(?:media|promedio)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?\s*(?:kg)?)\s*\)?\s*$/);
+  let observationsText=clean;
+  let explicitMean=null;
+  if(labelledMean){
+    explicitMean=asKg(labelledMean[1]);
+    if(explicitMean===null)return null;
+    observationsText=clean.slice(0,labelledMean.index).replace(/[\s/;|]+$/,'').trim();
+    if(!observationsText)return {kg:explicitMean,source:'reported-mean'};
   }
-  const numbers=observations.map(numberFromInput);
-  return numbers.length&&numbers.every(n=>n!==null&&n>=0&&n<=150)?Math.max(...numbers):null;
+  // Accept a single kg value or a list of individual readings separated by
+  // slash, semicolon or pipe, optionally labelled by hand. Reject other units.
+  const readings=observationsText.split(/\s*[/;|]\s*/).map(part=>{
+    const entry=part.replace(/^(?:mano\s+)?(?:derecha|izquierda|der|izq|d|i)\s*[:=]?\s*/,'');
+    return asKg(entry);
+  });
+  // A pair of labelled hands without separators was also supported previously.
+  if(readings.some(v=>v===null)){
+    const hand=/(?:mano\s+)?(?:derecha|izquierda|der|izq|d|i)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?/g;
+    const matches=[...observationsText.matchAll(hand)];
+    if(!matches.length||observationsText.replace(hand,'').replace(/[\s/;,]+/g,'')!=='')return null;
+    readings.splice(0,readings.length,...matches.map(m=>asKg(m[1])));
+  }
+  if(!readings.length||readings.some(v=>v===null))return null;
+  if(explicitMean!==null)return {kg:explicitMean,source:'reported-mean'};
+  if(readings.length===1)return {kg:readings[0],source:'single'};
+  return {kg:readings.reduce((sum,n)=>sum+n,0)/readings.length,source:'calculated-mean'};
 }
+function gripKg(raw){return gripReading(raw)?.kg??null;}
 function gripAssessment(raw,height,age,sex){
-  const kg=gripKg(raw),h=heightMeters(height),years=validAge(age),norms=GRIP_NORMS[sex];
+  const reading=gripReading(raw),kg=reading?.kg??null,h=heightMeters(height),years=validAge(age),norms=GRIP_NORMS[sex];
   if(kg===null)return {error:'valor en kg no interpretable'};
   if(years===null||!norms||h===null)return {error:'faltan edad, sexo o talla válidos'};
   if(years<20)return {error:'referencia disponible desde 20 años'};
@@ -227,14 +251,15 @@ function gripAssessment(raw,height,age,sex){
     p='P'+estimate.toFixed(1).replace('.',',')+' aprox. (P'+GRIP_PERCENTILES[i-1]+'–P'+GRIP_PERCENTILES[i]+')';
   }
   const strength=adjusted<row[2]-1e-9?'baja':adjusted<row[4]-1e-9?'ligeramente baja':adjusted<row[6]-1e-9?'moderada':adjusted<row[8]-1e-9?'ligeramente alta':'alta';
-  return {kg,adjusted,p,strength};
+  return {kg,adjusted,p,strength,source:reading.source};
 }
 function gripText(raw,height,age,sex){
   const assessment=gripAssessment(raw,height,age,sex);
   const value=formatFieldValue(fieldById('grip_strength'),raw);
   const display=/^\d{1,3}(?:[.,]\d{1,3})?$/.test(value)?value+' kg':value;
   if(assessment.error)return display+' (percentil no calculado: '+assessment.error+')';
-  return display+' (ajustada: '+assessment.adjusted.toFixed(2).replace('.',',')+' kg/m²; '+assessment.p+'; fuerza '+assessment.strength+'; Tomkinson 2025)';
+  const mean=assessment.source==='single'?'':'media utilizada: '+Number(assessment.kg.toFixed(3)).toString().replace('.',',')+' kg; ';
+  return display+' ('+mean+'ajustada: '+assessment.adjusted.toFixed(2).replace('.',',')+' kg/m²; '+assessment.p+'; fuerza '+assessment.strength+'; Tomkinson 2025, comparación orientativa con máximos)';
 }
 function latestHeight(){
   const records=sortedMeasurements();
@@ -433,7 +458,7 @@ function commentValue(id,label,raw){
   if(field.textValue){
     // Results can include both hands, seconds, or a repetition count.
     const startsWithResult=/^(?:[+−-]?\d|(?:mano\s+)?(?:derecha|izquierda|d|i|der|izq)\b|no\s+(?:realizad[oa]|valorable)\b)/i;
-    return value&&(startsWithResult.test(value)||/^\s*[:=]/.test(raw))?value.slice(0,160):null;
+    return value&&(startsWithResult.test(value)||/^\s*[:=]/.test(raw)||(id==='grip_strength'&&gripReading(value)!==null))?value.slice(0,160):null;
   }
   const match=value.match(/^([+−-]?\d{1,4}(?:[.,]\d{1,3})?)\s*(kg|cm|%)?\.?$/i);
   if(!match)return null;
