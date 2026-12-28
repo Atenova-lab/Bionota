@@ -47,7 +47,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="secure-card"><span class="secure-icon"><svg><use href="#i-shield"/></svg></span><b>Privacidad por diseño</b><p>Los informes se procesan en este dispositivo. No guardamos documentos ni datos clínicos.</p></div>
-        <div class="sidebar-credit">Herramienta de apoyo documental <span>·</span> v1.15</div>
+        <div class="sidebar-credit">Herramienta de apoyo documental <span>·</span> v1.16</div>
       </div>
     </aside>
     <main class="main">
@@ -89,7 +89,7 @@
             <aside class="workspace-right">
               <section class="panel result-panel"><div class="result-top"><span class="section-number">03</span><span class="preview-label"><span></span> VISTA PREVIA</span></div><h2>Nota para historia clínica</h2><p class="result-description">Personaliza cómo quedará el texto antes de copiarlo.</p>
                 <label class="control-label" for="templateSelect">Modelo de nota</label><div class="select-wrap"><select id="templateSelect"></select><svg><use href="#i-chevron"/></svg></div>
-                <div class="reference-controls"><div class="reference-heading"><b>Puntos de corte</b><span>TABLA APORTADA</span></div><label class="reference-toggle"><input id="includeCutoffs" type="checkbox" checked /><span>Mostrar el punto de corte junto a cada parámetro</span></label><label class="control-label" for="sexSelect">Sexo para las referencias</label><div class="select-wrap reference-select"><select id="sexSelect"><option value="all">Sin indicar · mostrar ambos</option><option value="female">Mujer</option><option value="male">Hombre</option></select><svg><use href="#i-chevron"/></svg></div><label class="control-label" for="ageInput" style="margin-top:12px">Edad en la medición (años)</label><input id="ageInput" type="number" class="form-input" min="0" max="130" step="1" placeholder="Ej. 65" style="margin-bottom:0"/><p>Registra la media en kg o los intentos separados por /. Si escribes «media», se usa ese valor; si no, se calcula la media de los intentos. Revisa edad, sexo y talla.</p><p>Los cortes se muestran como referencia clínica. La comparación por edad, sexo y talla con Tomkinson et al. (2025), tabla 3, es orientativa cuando se usa la media: la referencia se basa en el máximo.</p></div>
+                <div class="reference-controls"><div class="reference-heading"><b>Puntos de corte</b><span>TABLA APORTADA</span></div><label class="reference-toggle"><input id="includeCutoffs" type="checkbox" checked /><span>Mostrar el punto de corte junto a cada parámetro</span></label><label class="control-label" for="sexSelect">Sexo para las referencias</label><div class="select-wrap reference-select"><select id="sexSelect"><option value="all">Sin indicar · mostrar ambos</option><option value="female">Mujer</option><option value="male">Hombre</option></select><svg><use href="#i-chevron"/></svg></div><label class="control-label" for="ageInput" style="margin-top:12px">Edad en la medición (años)</label><input id="ageInput" type="number" class="form-input" min="0" max="130" step="1" placeholder="Ej. 65" style="margin-bottom:0"/><p>Registra el máximo en kg o los intentos separados por /. Si se incluye la media, se conserva en el texto pero no se usa para el percentil. Revisa edad, sexo y talla.</p><p>Los cortes se muestran como referencia clínica. La dinamometría se clasifica por edad, sexo y talla con Tomkinson et al. (2025), tabla 3. Protocolo de referencia: tres intentos por mano y máximo global.</p></div>
                 <div class="control-label format-label">Datos de la nota</div><div class="segmented" role="group" aria-label="Datos de la nota"><button class="seg-button active" data-note-mode="current" aria-pressed="true">Informe actual</button><button class="seg-button" data-note-mode="evolution" aria-pressed="false">Evolutivo</button></div>
                 <p class="evolution-caption" id="evolutionCaption" hidden>De la fecha más antigua a la más reciente. Solo aparecen los valores disponibles.</p>
                 <div class="control-label format-label">Formato de salida</div><div class="segmented" role="group" aria-label="Formato de salida"><button class="seg-button active" data-format="compact">Un dato por línea</button><button class="seg-button" data-format="sections">Agrupado por áreas</button></div>
@@ -121,7 +121,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.6aaaac2c9bbb.js"></script>
+  <script type="module" src="./app.0254cce59cc9.js"></script>
 </body>
 </html>
 

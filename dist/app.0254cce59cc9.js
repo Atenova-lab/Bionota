@@ -208,7 +208,7 @@ function gripReading(raw){
     const kg=numberFromInput(m[1]);
     return kg!==null&&kg>=0&&kg<=150?kg:null;
   };
-  // Explicit documented mean takes precedence; never count it as a new attempt.
+  // Preserve an explicit mean for display only; never count it as an attempt.
   const labelledMean=clean.match(/(?:^|\(\s*|[\s;/|]+)(?:media|promedio)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?\s*(?:kg)?)\s*\)?\s*$/);
   let observationsText=clean;
   let explicitMean=null;
@@ -216,8 +216,10 @@ function gripReading(raw){
     explicitMean=asKg(labelledMean[1]);
     if(explicitMean===null)return null;
     observationsText=clean.slice(0,labelledMean.index).replace(/[\s/;|]+$/,'').trim();
-    if(!observationsText)return {kg:explicitMean,source:'reported-mean'};
+    if(!observationsText)return {kg:null,source:'mean-only'};
   }
+  const labelledMax=observationsText.match(/^(?:maximo|max\.?|mejor intento)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?\s*(?:kg)?)$/);
+  if(labelledMax){const kg=asKg(labelledMax[1]);return kg===null?null:{kg,source:'single'};}
   // Accept a single kg value or a list of individual readings separated by
   // slash, semicolon or pipe, optionally labelled by hand. Reject other units.
   const readings=observationsText.split(/\s*[/;|]\s*/).map(part=>{
@@ -232,13 +234,14 @@ function gripReading(raw){
     readings.splice(0,readings.length,...matches.map(m=>asKg(m[1])));
   }
   if(!readings.length||readings.some(v=>v===null))return null;
-  if(explicitMean!==null)return {kg:explicitMean,source:'reported-mean'};
+  if(readings.length===1&&explicitMean!==null)return {kg:null,source:'mean-only'}; // Cannot infer the highest trial from a lone value plus a mean.
   if(readings.length===1)return {kg:readings[0],source:'single'};
-  return {kg:readings.reduce((sum,n)=>sum+n,0)/readings.length,source:'calculated-mean'};
+  return {kg:Math.max(...readings),source:'maximum'};
 }
 function gripKg(raw){return gripReading(raw)?.kg??null;}
 function gripAssessment(raw,height,age,sex){
   const reading=gripReading(raw),kg=reading?.kg??null,h=heightMeters(height),years=validAge(age),norms=GRIP_NORMS[sex];
+  if(reading?.source==='mean-only')return {error:'falta el máximo de los intentos; no se puede deducir de la media'};
   if(kg===null)return {error:'valor en kg no interpretable'};
   if(years===null||!norms||h===null)return {error:'faltan edad, sexo o talla válidos'};
   if(years<20)return {error:'referencia disponible desde 20 años'};
@@ -258,8 +261,8 @@ function gripText(raw,height,age,sex){
   const value=formatFieldValue(fieldById('grip_strength'),raw);
   const display=/^\d{1,3}(?:[.,]\d{1,3})?$/.test(value)?value+' kg':value;
   if(assessment.error)return display+' (percentil no calculado: '+assessment.error+')';
-  const mean=assessment.source==='single'?'':'media utilizada: '+Number(assessment.kg.toFixed(3)).toString().replace('.',',')+' kg; ';
-  return display+' ('+mean+'ajustada: '+assessment.adjusted.toFixed(2).replace('.',',')+' kg/m²; '+assessment.p+'; fuerza '+assessment.strength+'; Tomkinson 2025, comparación orientativa con máximos)';
+  const maximum=assessment.source==='single'?'':'máximo utilizado: '+Number(assessment.kg.toFixed(3)).toString().replace('.',',')+' kg; ';
+  return display+' ('+maximum+'ajustada: '+assessment.adjusted.toFixed(2).replace('.',',')+' kg/m²; '+assessment.p+'; fuerza '+assessment.strength+'; Tomkinson 2025)';
 }
 function latestHeight(){
   const records=sortedMeasurements();
